@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.1042 (2026-12-31)
+
+### Added
+- Parallelized Active IQ harvest fetch phases for faster syncs on large accounts
+
 ## 5.6.1041 (2026-12-31)
 
 ### Fixed

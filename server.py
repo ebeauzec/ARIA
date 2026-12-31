@@ -4374,16 +4374,16 @@ def _do_full_harvest(watchlist_ids=None, account=None):
         if watchlist_ids:
             print(f"  [HARVEST] Fetching systems across {len(watchlist_ids)} configured watchlist(s)...", flush=True)
             _phase(f"Fetching systems across {len(watchlist_ids)} configured watchlist(s)...")
-            seen_serials = set()
-            _min_attempt_used = None
-            for wl_id_cfg in watchlist_ids:
-                wl_systems = []
-                wl_blocked = False
+
+            def _fetch_one_watchlist_systems(wl_id_cfg):
+                """One watchlist's tiered systems fetch -- every watchlist is independent of every other (no shared
+                state, no give-up-after-N-empty heuristic here unlike _fetch_rows_all_scopes below), so this is safe
+                to run concurrently. Returns (wl_id_cfg, wl_systems, wl_blocked, attempt_used)."""
+                wl_systems, wl_blocked, attempt_used = [], False, None
                 for attempt, fields in enumerate(_tiers):
                     wl_systems, wl_blocked = _fetch_systems_for_scope(fields, wl_id_cfg)
                     if wl_systems:
-                        if _min_attempt_used is None or attempt < _min_attempt_used:
-                            _min_attempt_used = attempt
+                        attempt_used = attempt
                         break  # this watchlist succeeded at this tier -- stop retrying it
                     if wl_blocked:
                         # A privilege block isn't fixed by asking for fewer fields --
@@ -4393,16 +4393,33 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                         print(f"  [HARVEST] Watchlist {wl_id_cfg} returned 0 systems at "
                               f"{_QUERY_NAMES[attempt]} tier -- retrying that watchlist at "
                               f"{_QUERY_NAMES[attempt + 1]} tier...", flush=True)
-                _scope_serials[wl_id_cfg] = {x.get("serialNumber") for x in wl_systems if x.get("serialNumber")}
-                for s in wl_systems:
-                    sn = s.get("serialNumber", "")
-                    if sn not in seen_serials:
-                        seen_serials.add(sn)
-                        all_systems.append(s)
-                if wl_blocked:
-                    print(f"  [HARVEST] Privilege block on watchlist {wl_id_cfg} (skipping)", flush=True)
-                elif not wl_systems:
-                    print(f"  [HARVEST] Watchlist {wl_id_cfg} returned 0 systems at every tier", flush=True)
+                return wl_id_cfg, wl_systems, wl_blocked, attempt_used
+
+            seen_serials = set()
+            _min_attempt_used = None
+            # ThreadPoolExecutor.map returns results in the SAME order as the input iterable
+            # regardless of which call finishes first (it blocks on each in turn as needed) --
+            # this preserves the old sequential loop's "first watchlist in the list wins a
+            # duplicate serial" merge semantics exactly, while every watchlist's Active IQ
+            # calls actually run concurrently (throttled only by the shared _AIQ_BUDGET, the
+            # same gate the existing aggregates/health-score/cust-recs thread pools already
+            # rely on -- see server.py's _AiqBudget). Large accounts with many watchlists
+            # (e.g. NetApp's own) see the biggest wall-clock win here.
+            _wl_workers = max(1, min(10, len(watchlist_ids)))
+            with ThreadPoolExecutor(max_workers=_wl_workers, thread_name_prefix='wl-systems') as _wl_pool:
+                for wl_id_cfg, wl_systems, wl_blocked, attempt_used in _wl_pool.map(_fetch_one_watchlist_systems, watchlist_ids):
+                    if attempt_used is not None and (_min_attempt_used is None or attempt_used < _min_attempt_used):
+                        _min_attempt_used = attempt_used
+                    _scope_serials[wl_id_cfg] = {x.get("serialNumber") for x in wl_systems if x.get("serialNumber")}
+                    for s in wl_systems:
+                        sn = s.get("serialNumber", "")
+                        if sn not in seen_serials:
+                            seen_serials.add(sn)
+                            all_systems.append(s)
+                    if wl_blocked:
+                        print(f"  [HARVEST] Privilege block on watchlist {wl_id_cfg} (skipping)", flush=True)
+                    elif not wl_systems:
+                        print(f"  [HARVEST] Watchlist {wl_id_cfg} returned 0 systems at every tier", flush=True)
             blocked = len(all_systems) == 0
             used_tam_query = _min_attempt_used is not None and _min_attempt_used <= 1
         else:
@@ -4427,19 +4444,30 @@ def _do_full_harvest(watchlist_ids=None, account=None):
             new_wls = [w for w in _early_watchlists if w not in already_tried]
             if new_wls:
                 print(f"  [HARVEST] Retrying with {len(new_wls)} auto-scoped watchlist(s) (reason: {'privilege block' if blocked else '0 systems from unfiltered/configured query'})...", flush=True)
-                seen_serials = {s.get('serialNumber', '') for s in all_systems}
-                for wl_id_auto in new_wls:
+
+                def _fetch_one_auto_watchlist_systems(wl_id_auto):
                     wl_systems, _ = _fetch_systems_for_scope(SYSTEMS_FIELDS_TAM, wl_id_auto)
                     if not wl_systems:
                         wl_systems, _ = _fetch_systems_for_scope(SYSTEMS_FIELDS_EFFICIENCY, wl_id_auto)
                     if not wl_systems:
                         wl_systems, _ = _fetch_systems_for_scope(SYSTEMS_FIELDS_MINIMAL, wl_id_auto)
-                    _scope_serials[wl_id_auto] = {x.get("serialNumber") for x in wl_systems if x.get("serialNumber")}
-                    for s in wl_systems:
-                        sn = s.get("serialNumber", "")
-                        if sn not in seen_serials:
-                            seen_serials.add(sn)
-                            all_systems.append(s)
+                    return wl_id_auto, wl_systems
+
+                # This is the retry path accounts WITHOUT a configured watchlistId actually take (e.g.
+                # the NetApp account itself, verified live: 50 auto-discovered watchlists, all hit here)
+                # -- it used to be the single biggest sequential stretch of a large account's harvest.
+                # Same ordered-parallel pattern as the configured-watchlist loop above: .map() preserves
+                # new_wls order for the merge regardless of completion order, throttled only by _AIQ_BUDGET.
+                seen_serials = {s.get('serialNumber', '') for s in all_systems}
+                _auto_wl_workers = max(1, min(10, len(new_wls)))
+                with ThreadPoolExecutor(max_workers=_auto_wl_workers, thread_name_prefix='wl-auto-systems') as _auto_pool:
+                    for wl_id_auto, wl_systems in _auto_pool.map(_fetch_one_auto_watchlist_systems, new_wls):
+                        _scope_serials[wl_id_auto] = {x.get("serialNumber") for x in wl_systems if x.get("serialNumber")}
+                        for s in wl_systems:
+                            sn = s.get("serialNumber", "")
+                            if sn not in seen_serials:
+                                seen_serials.add(sn)
+                                all_systems.append(s)
                 print(f"  [HARVEST] Combined from watchlists: {len(all_systems)} unique systems", flush=True)
 
         # Final fallback: try unfiltered query (no watchlist scope) when all
@@ -4481,8 +4509,22 @@ def _do_full_harvest(watchlist_ids=None, account=None):
             batch, blocked = _fetch_systems_for_scope(fields, None, product_types, states)
             _take(batch)
             if (blocked or not batch) and _early_watchlists:
-                for wl in _early_watchlists:
-                    _take(_fetch_systems_for_scope(fields, wl, product_types, states)[0])
+                # This fallback (an account with no configured watchlistId and no
+                # unfiltered_system_access -- confirmed live as the NetApp account's own
+                # path, 50 auto-discovered watchlists) has no give_up_after/cross-iteration
+                # state at all -- give_up_after is only consulted in the `if watchlist_ids:`
+                # branch above -- so every watchlist here is safe to fetch concurrently.
+                # This was, live, the single largest sequential cost in a large restricted
+                # account's harvest: this one extras pass alone repeats for every one of the
+                # ~20 _fetch_rows_all_scopes call sites below (E-Series capacity, ONTAP
+                # extras, drive/shelf detail, etc.), each a full sequential sweep of every
+                # watchlist. _take() is called only after pool.map has returned every
+                # watchlist's rows (in list order), so the single `seen` set it mutates is
+                # never touched by more than one thread at a time.
+                _wl_workers = max(1, min(10, len(_early_watchlists)))
+                with ThreadPoolExecutor(max_workers=_wl_workers, thread_name_prefix='wl-extras') as _extras_pool:
+                    for _rows in _extras_pool.map(lambda wl: _fetch_systems_for_scope(fields, wl, product_types, states)[0], _early_watchlists):
+                        _take(_rows)
             return rows
 
         # ── Retired systems (decommissioned, inactive, obsolete): kept as history only. They are NOT in `systems`, so no count, total or document counts them. ──
@@ -5219,113 +5261,125 @@ def _do_full_harvest(watchlist_ids=None, account=None):
 
 
 
-        # 5. Fetch clusters with full details (including switches and shelves)
-        print("  [HARVEST] Fetching clusters...", flush=True)
-        _phase("Fetching clusters...")
-        all_clusters = []
-        cursor = None
-        while True:
-            _, cl_resp = _gql(token, _Q("clusters_page", after=_A("after", cursor)))
-            # Guard: privilege error or proxy block returns errors/null data
-            if not isinstance(cl_resp, dict):
-                print(f"  [HARVEST] Clusters: non-dict response, skipping", flush=True)
-                break
-            if cl_resp.get("errors"):
-                err_msg = cl_resp["errors"][0].get("message", "")[:150]
-                print(f"  [HARVEST] Clusters GQL error (skipping): {err_msg}", flush=True)
-                break
-            cl_data = (cl_resp.get("data") or {}).get("clusters") or {}
-            clusters_page = cl_data.get("clusters") or [] if isinstance(cl_data, dict) else []
-            all_clusters.extend(clusters_page)
-            new_cursor = cl_data.get("cursor") if isinstance(cl_data, dict) else None
-            if not clusters_page or not new_cursor or new_cursor == cursor:
-                break
-            cursor = new_cursor
+        # 5. Fetch clusters, 6. risk instances, 7. support cases -- three independent
+        # sections (none reads another's result before the account-scoped group
+        # further below, which only needs _restricted_scope once both of the last
+        # two have finished) run concurrently on a small pool; each body is otherwise
+        # unchanged from the sequential version, just moved inside a function so it
+        # can be scheduled. Every Active IQ call inside still goes through the same
+        # shared _AIQ_BUDGET gate the aggregates/health-score/cust-recs pools already
+        # use, so this cannot exceed NetApp's published rate limit.
+        _phase("Fetching clusters, risk instances and support cases (parallel)...")
 
-        print(f"  [HARVEST] Clusters: {len(all_clusters)}", flush=True)
-
-        # RC-3 Fix, broadened: the unscoped clusters() call above only sees whatever
-        # default privilege scope the token has -- it takes no watchlist argument at
-        # all, unlike systems() which is explicitly queried per watchlist. Originally
-        # this retry only fired when the unscoped call returned exactly 0 clusters
-        # (a fully privilege-restricted account), on the assumption that any non-zero
-        # count meant the unscoped call saw everything. Confirmed live that's false:
-        # after watchlist auto-discovery started finding a real account's full set
-        # (v5.6.142), the unscoped call kept returning a small, real, non-zero but
-        # badly incomplete count (109 clusters for 2900+ systems -- ~27 systems per
-        # cluster, implausible for real ONTAP HA pairs) because it can't see clusters
-        # only reachable via the newly-discovered watchlists. Systems from those
-        # watchlists still harvested fine (systems() is per-watchlist), but their
-        # cluster-level merge data -- vservers/SVMs, capacity, HA status -- silently
-        # stayed empty since their cluster never appeared in the unscoped result, with
-        # no fallback ever running to recover it. Now always runs when any watchlists
-        # are known, merging by cluster id instead of only replacing an empty list.
-        _wl_ids_for_cl = list(watchlist_ids or [])
-        for _w in _early_watchlists:
-            if _w not in set(_wl_ids_for_cl):
-                _wl_ids_for_cl.append(_w)
-        if _wl_ids_for_cl:
-            print(f"  [HARVEST] Clusters: {len(all_clusters)} from unscoped call -- also scoping to {len(_wl_ids_for_cl)} watchlist(s) to recover any clusters outside the token's default visibility...", flush=True)
-            _seen_cl_ids: set = {(_cl.get("id") or _cl.get("name")) for _cl in all_clusters if (_cl.get("id") or _cl.get("name"))}
-            for _wl_cl_id in _wl_ids_for_cl:  # every watchlist (no cap)
-                _cl_wl_cursor = None
-                while True:
-                    _cl_wl_query = _Q("clusters_page_watchlist", watchlist_id=_wl_cl_id, after=_A("after", _cl_wl_cursor))
-                    _, _cl_r = _gql(token, _cl_wl_query)
-                    if not isinstance(_cl_r, dict):
-                        break
-                    if _cl_r.get("errors"):
-                        _cl_err = _cl_r["errors"][0].get("message", "")[:150]
-                        print(f"  [HARVEST] Clusters watchlist retry error (skipping): {_cl_err}", flush=True)
-                        break
-                    _cl_wl_data = (_cl_r.get("data") or {}).get("clusters") or {}
-                    _cl_wl_page = _cl_wl_data.get("clusters") or [] if isinstance(_cl_wl_data, dict) else []
-                    for _cl in _cl_wl_page:
-                        _cl_uid = _cl.get("id") or _cl.get("name")
-                        if _cl_uid and _cl_uid not in _seen_cl_ids:
-                            _seen_cl_ids.add(_cl_uid)
-                            all_clusters.append(_cl)
-                    _cl_new_cur = _cl_wl_data.get("cursor") if isinstance(_cl_wl_data, dict) else None
-                    if not _cl_wl_page or not _cl_new_cur or _cl_new_cur == _cl_wl_cursor:
-                        break
-                    _cl_wl_cursor = _cl_new_cur
-            print(f"  [HARVEST] Clusters (after watchlist scoping): {len(all_clusters)}", flush=True)
-            # Management software per cluster (Unified Manager, Console agent, Cloud Insights unit), VMware use and Console connection: one small query per watchlist, merged by cluster id.
-            # Any refusal ends this step quietly; the cluster read above does not depend on it.
-            _apps_by_id, _apps_n = {}, 0
-            for _wl_ap_id in _wl_ids_for_cl:
-                _ap_cursor, _ap_stop = None, False
-                while True:
-                    try:
-                        _, _ap_r = _gql(token, _Q("clusters_apps_watchlist", watchlist_id=_wl_ap_id, after=_A("after", _ap_cursor)))
-                    except Exception:
-                        _ap_stop = True
-                        break
-                    if not isinstance(_ap_r, dict) or _ap_r.get("errors"):
-                        if isinstance(_ap_r, dict) and _ap_r.get("errors"):
-                            print("  [HARVEST] Cluster management software: Active IQ refused the extra fields (" + str(_ap_r["errors"][0].get("message", ""))[:100] + "); skipped", flush=True)
-                        _ap_stop = True
-                        break
-                    _ap_d = (_ap_r.get("data") or {}).get("clusters") or {}
-                    _ap_page = _ap_d.get("clusters") or [] if isinstance(_ap_d, dict) else []
-                    for _c in _ap_page:
-                        if _c.get("id"):
-                            _apps_by_id[_c["id"]] = _c
-                            _apps_n += 1
-                    _ap_new = _ap_d.get("cursor") if isinstance(_ap_d, dict) else None
-                    if not _ap_page or not _ap_new or _ap_new == _ap_cursor:
-                        break
-                    _ap_cursor = _ap_new
-                if _ap_stop:
+        def _do_clusters_section():
+            print("  [HARVEST] Fetching clusters...", flush=True)
+            all_clusters = []
+            cursor = None
+            while True:
+                _, cl_resp = _gql(token, _Q("clusters_page", after=_A("after", cursor)))
+                # Guard: privilege error or proxy block returns errors/null data
+                if not isinstance(cl_resp, dict):
+                    print(f"  [HARVEST] Clusters: non-dict response, skipping", flush=True)
                     break
-            for _cl in all_clusters:
-                _x = _apps_by_id.get(_cl.get("id"))
-                if _x:
-                    _cl["applications"] = _x.get("applications") or []
-                    _cl["vmwareFlag"] = _x.get("vmwareFlag")
-                    _cl["isBlueXpConnected"] = _x.get("isBlueXpConnected")
-            if _apps_n:
-                print(f"  [HARVEST] Cluster management software read for {_apps_n} cluster record(s)", flush=True)
+                if cl_resp.get("errors"):
+                    err_msg = cl_resp["errors"][0].get("message", "")[:150]
+                    print(f"  [HARVEST] Clusters GQL error (skipping): {err_msg}", flush=True)
+                    break
+                cl_data = (cl_resp.get("data") or {}).get("clusters") or {}
+                clusters_page = cl_data.get("clusters") or [] if isinstance(cl_data, dict) else []
+                all_clusters.extend(clusters_page)
+                new_cursor = cl_data.get("cursor") if isinstance(cl_data, dict) else None
+                if not clusters_page or not new_cursor or new_cursor == cursor:
+                    break
+                cursor = new_cursor
+
+            print(f"  [HARVEST] Clusters: {len(all_clusters)}", flush=True)
+            return _do_clusters_watchlist_scoping(all_clusters)
+
+        def _do_clusters_watchlist_scoping(all_clusters):
+            # RC-3 Fix, broadened: the unscoped clusters() call above only sees whatever
+            # default privilege scope the token has -- it takes no watchlist argument at
+            # all, unlike systems() which is explicitly queried per watchlist. Originally
+            # this retry only fired when the unscoped call returned exactly 0 clusters
+            # (a fully privilege-restricted account), on the assumption that any non-zero
+            # count meant the unscoped call saw everything. Confirmed live that's false:
+            # after watchlist auto-discovery started finding a real account's full set
+            # (v5.6.142), the unscoped call kept returning a small, real, non-zero but
+            # badly incomplete count (109 clusters for 2900+ systems -- ~27 systems per
+            # cluster, implausible for real ONTAP HA pairs) because it can't see clusters
+            # only reachable via the newly-discovered watchlists. Systems from those
+            # watchlists still harvested fine (systems() is per-watchlist), but their
+            # cluster-level merge data -- vservers/SVMs, capacity, HA status -- silently
+            # stayed empty since their cluster never appeared in the unscoped result, with
+            # no fallback ever running to recover it. Now always runs when any watchlists
+            # are known, merging by cluster id instead of only replacing an empty list.
+            _wl_ids_for_cl = list(watchlist_ids or [])
+            for _w in _early_watchlists:
+                if _w not in set(_wl_ids_for_cl):
+                    _wl_ids_for_cl.append(_w)
+            if _wl_ids_for_cl:
+                print(f"  [HARVEST] Clusters: {len(all_clusters)} from unscoped call -- also scoping to {len(_wl_ids_for_cl)} watchlist(s) to recover any clusters outside the token's default visibility...", flush=True)
+                _seen_cl_ids: set = {(_cl.get("id") or _cl.get("name")) for _cl in all_clusters if (_cl.get("id") or _cl.get("name"))}
+                for _wl_cl_id in _wl_ids_for_cl:  # every watchlist (no cap)
+                    _cl_wl_cursor = None
+                    while True:
+                        _cl_wl_query = _Q("clusters_page_watchlist", watchlist_id=_wl_cl_id, after=_A("after", _cl_wl_cursor))
+                        _, _cl_r = _gql(token, _cl_wl_query)
+                        if not isinstance(_cl_r, dict):
+                            break
+                        if _cl_r.get("errors"):
+                            _cl_err = _cl_r["errors"][0].get("message", "")[:150]
+                            print(f"  [HARVEST] Clusters watchlist retry error (skipping): {_cl_err}", flush=True)
+                            break
+                        _cl_wl_data = (_cl_r.get("data") or {}).get("clusters") or {}
+                        _cl_wl_page = _cl_wl_data.get("clusters") or [] if isinstance(_cl_wl_data, dict) else []
+                        for _cl in _cl_wl_page:
+                            _cl_uid = _cl.get("id") or _cl.get("name")
+                            if _cl_uid and _cl_uid not in _seen_cl_ids:
+                                _seen_cl_ids.add(_cl_uid)
+                                all_clusters.append(_cl)
+                        _cl_new_cur = _cl_wl_data.get("cursor") if isinstance(_cl_wl_data, dict) else None
+                        if not _cl_wl_page or not _cl_new_cur or _cl_new_cur == _cl_wl_cursor:
+                            break
+                        _cl_wl_cursor = _cl_new_cur
+                print(f"  [HARVEST] Clusters (after watchlist scoping): {len(all_clusters)}", flush=True)
+                # Management software per cluster (Unified Manager, Console agent, Cloud Insights unit), VMware use and Console connection: one small query per watchlist, merged by cluster id.
+                # Any refusal ends this step quietly; the cluster read above does not depend on it.
+                _apps_by_id, _apps_n = {}, 0
+                for _wl_ap_id in _wl_ids_for_cl:
+                    _ap_cursor, _ap_stop = None, False
+                    while True:
+                        try:
+                            _, _ap_r = _gql(token, _Q("clusters_apps_watchlist", watchlist_id=_wl_ap_id, after=_A("after", _ap_cursor)))
+                        except Exception:
+                            _ap_stop = True
+                            break
+                        if not isinstance(_ap_r, dict) or _ap_r.get("errors"):
+                            if isinstance(_ap_r, dict) and _ap_r.get("errors"):
+                                print("  [HARVEST] Cluster management software: Active IQ refused the extra fields (" + str(_ap_r["errors"][0].get("message", ""))[:100] + "); skipped", flush=True)
+                            _ap_stop = True
+                            break
+                        _ap_d = (_ap_r.get("data") or {}).get("clusters") or {}
+                        _ap_page = _ap_d.get("clusters") or [] if isinstance(_ap_d, dict) else []
+                        for _c in _ap_page:
+                            if _c.get("id"):
+                                _apps_by_id[_c["id"]] = _c
+                                _apps_n += 1
+                        _ap_new = _ap_d.get("cursor") if isinstance(_ap_d, dict) else None
+                        if not _ap_page or not _ap_new or _ap_new == _ap_cursor:
+                            break
+                        _ap_cursor = _ap_new
+                    if _ap_stop:
+                        break
+                for _cl in all_clusters:
+                    _x = _apps_by_id.get(_cl.get("id"))
+                    if _x:
+                        _cl["applications"] = _x.get("applications") or []
+                        _cl["vmwareFlag"] = _x.get("vmwareFlag")
+                        _cl["isBlueXpConnected"] = _x.get("isBlueXpConnected")
+                if _apps_n:
+                    print(f"  [HARVEST] Cluster management software read for {_apps_n} cluster record(s)", flush=True)
+            return all_clusters
 
         # 6. Fetch risk instances (paginated, 500 per page)
         # Accounts without the `unfiltered_system_access` privilege (the same
@@ -5337,150 +5391,167 @@ def _do_full_harvest(watchlist_ids=None, account=None):
         # their watchlist -- confirmed live against a real account (186
         # systems, 0 risks) that only succeeds when watchlistId is passed.
         # Scope per configured watchlist when present, same as systems/clusters.
-        print("  [HARVEST] Fetching risk instances...", flush=True)
-        _phase("Fetching risk instances...")
+        def _do_risk_instances_section():
+            print("  [HARVEST] Fetching risk instances...", flush=True)
 
-        _risk_rich = [True]        # also ask for the affected objects, the System Manager link and the playbook name; one refusal turns it off for the rest of this harvest
+            _risk_rich = [True]        # also ask for the affected objects, the System Manager link and the playbook name; one refusal turns it off for the rest of this harvest
 
-        def _fetch_risk_instances_for_scope(scope_wl_id=None):
-            items = []
-            cursor = None
-            page = 0
-            while True:
-                page += 1
-                _, ri_resp = _gql(token, _Q("risk_instances_page" if _risk_rich[0] else "risk_instances_page_lite", after=_A("after", cursor), scope=_A("scope", scope_wl_id)))
-                if _risk_rich[0] and (not isinstance(ri_resp, dict) or ri_resp.get("errors")) and not ((ri_resp or {}).get("data") if isinstance(ri_resp, dict) else None):
-                    _risk_rich[0] = False
-                    print("  [HARVEST] Risk instances: the extra fields were refused; asking without them", flush=True)
-                    page -= 1
-                    continue
-                if not isinstance(ri_resp, dict) or ri_resp.get("errors"):
-                    err_msg = (ri_resp["errors"][0].get("message", "")[:120] if isinstance(ri_resp, dict) else "non-dict response")
-                    scope_label = scope_wl_id or "unfiltered"
-                    print(f"  [HARVEST] Risk instances GQL error (scope={scope_label}, skipping): {err_msg}", flush=True)
-                    _risk_err[scope_label] = True
-                    break
-                ri_data = (ri_resp.get("data") or {}).get("riskInstances") or {}
-                ri_page_items = ri_data.get("riskInstances") or [] if isinstance(ri_data, dict) else []
-                items.extend(ri_page_items)
-                new_cursor = ri_data.get("cursor") if isinstance(ri_data, dict) else None
-                if not ri_page_items or not new_cursor or new_cursor == cursor:
-                    break
-                cursor = new_cursor
-            _risk_err.setdefault(scope_wl_id or "unfiltered", False)
-            return items
+            def _fetch_risk_instances_for_scope(scope_wl_id=None):
+                items = []
+                cursor = None
+                page = 0
+                while True:
+                    page += 1
+                    _, ri_resp = _gql(token, _Q("risk_instances_page" if _risk_rich[0] else "risk_instances_page_lite", after=_A("after", cursor), scope=_A("scope", scope_wl_id)))
+                    if _risk_rich[0] and (not isinstance(ri_resp, dict) or ri_resp.get("errors")) and not ((ri_resp or {}).get("data") if isinstance(ri_resp, dict) else None):
+                        _risk_rich[0] = False
+                        print("  [HARVEST] Risk instances: the extra fields were refused; asking without them", flush=True)
+                        page -= 1
+                        continue
+                    if not isinstance(ri_resp, dict) or ri_resp.get("errors"):
+                        err_msg = (ri_resp["errors"][0].get("message", "")[:120] if isinstance(ri_resp, dict) else "non-dict response")
+                        scope_label = scope_wl_id or "unfiltered"
+                        print(f"  [HARVEST] Risk instances GQL error (scope={scope_label}, skipping): {err_msg}", flush=True)
+                        _risk_err[scope_label] = True
+                        break
+                    ri_data = (ri_resp.get("data") or {}).get("riskInstances") or {}
+                    ri_page_items = ri_data.get("riskInstances") or [] if isinstance(ri_data, dict) else []
+                    items.extend(ri_page_items)
+                    new_cursor = ri_data.get("cursor") if isinstance(ri_data, dict) else None
+                    if not ri_page_items or not new_cursor or new_cursor == cursor:
+                        break
+                    cursor = new_cursor
+                _risk_err.setdefault(scope_wl_id or "unfiltered", False)
+                return items
 
-        all_risk_instances = []
-        _restricted_scope = False
-        if watchlist_ids:
-            _ri_seen = set()
-            for _wl_id in watchlist_ids:
-                _wl_items = _fetch_risk_instances_for_scope(_wl_id)
-                print(f"  [HARVEST] Risk instances (watchlist={_wl_id}): {len(_wl_items)}", flush=True)
-                for _ri in _wl_items:
-                    _sys = _ri.get("system") or {}
-                    _key = (_sys.get("serialNumber"), (_ri.get("risk") or {}).get("riskId"))
-                    if _key not in _ri_seen:
-                        _ri_seen.add(_key)
-                        all_risk_instances.append(_ri)
-        else:
-            all_risk_instances = _fetch_risk_instances_for_scope(None)
-            if not all_risk_instances and _early_watchlists:
-                # account without unfiltered_system_access: scope per discovered watchlist
-                _restricted_scope = True
+            all_risk_instances = []
+            _restricted_scope_local = False
+            if watchlist_ids:
                 _ri_seen = set()
-                for _n_wl, _wl_id in enumerate(_early_watchlists, 1):
-                    for _ri in _fetch_risk_instances_for_scope(_wl_id):
-                        _key = ((_ri.get("system") or {}).get("serialNumber"), (_ri.get("risk") or {}).get("riskId"))
+                for _wl_id in watchlist_ids:
+                    _wl_items = _fetch_risk_instances_for_scope(_wl_id)
+                    print(f"  [HARVEST] Risk instances (watchlist={_wl_id}): {len(_wl_items)}", flush=True)
+                    for _ri in _wl_items:
+                        _sys = _ri.get("system") or {}
+                        _key = (_sys.get("serialNumber"), (_ri.get("risk") or {}).get("riskId"))
                         if _key not in _ri_seen:
                             _ri_seen.add(_key)
                             all_risk_instances.append(_ri)
-                    if _n_wl % 5 == 0 or _n_wl == len(_early_watchlists):
-                        print(f"  [HARVEST] Risk instances: watchlist {_n_wl}/{len(_early_watchlists)} done ({len(all_risk_instances)} so far)", flush=True)
-                print(f"  [HARVEST] Risk instances via {len(_early_watchlists)} discovered watchlist(s): {len(all_risk_instances)}", flush=True)
-                if all_risk_instances:
-                    _risk_err.pop("unfiltered", None)      # the refusal of the unfiltered query is why the watchlists were used: it is not a failed query
-        print(f"  [HARVEST] Total risk instances: {len(all_risk_instances)}", flush=True)
+            else:
+                all_risk_instances = _fetch_risk_instances_for_scope(None)
+                if not all_risk_instances and _early_watchlists:
+                    # account without unfiltered_system_access: scope per discovered watchlist
+                    _restricted_scope_local = True
+                    _ri_seen = set()
+                    for _n_wl, _wl_id in enumerate(_early_watchlists, 1):
+                        for _ri in _fetch_risk_instances_for_scope(_wl_id):
+                            _key = ((_ri.get("system") or {}).get("serialNumber"), (_ri.get("risk") or {}).get("riskId"))
+                            if _key not in _ri_seen:
+                                _ri_seen.add(_key)
+                                all_risk_instances.append(_ri)
+                        if _n_wl % 5 == 0 or _n_wl == len(_early_watchlists):
+                            print(f"  [HARVEST] Risk instances: watchlist {_n_wl}/{len(_early_watchlists)} done ({len(all_risk_instances)} so far)", flush=True)
+                    print(f"  [HARVEST] Risk instances via {len(_early_watchlists)} discovered watchlist(s): {len(all_risk_instances)}", flush=True)
+                    if all_risk_instances:
+                        _risk_err.pop("unfiltered", None)      # the refusal of the unfiltered query is why the watchlists were used: it is not a failed query
+            print(f"  [HARVEST] Total risk instances: {len(all_risk_instances)}", flush=True)
+            return all_risk_instances, _restricted_scope_local
 
         # 7. Fetch all support cases — paginated + fallback without productTypes if the
         #    corp-network GQL proxy rejects the enum value.
-        print("  [HARVEST] Fetching support cases...", flush=True)
-        _phase("Fetching support cases...")
-        all_cases = []
-
-        def _fetch_cases_pages(with_product_types=True, scope_wl_id=None):
-            """Paginate all cases. Returns list of case dicts, or None on GQL error."""
-            cases_out = []
-            c_cursor = None
-            c_page = 0
-            while True:
-                c_page += 1
-                _, cr = _gql(token, _Q("cases_page", after=_A("after", c_cursor), product_types=_A("all_product_types", with_product_types), scope=_A("scope", scope_wl_id)))
-                if not isinstance(cr, dict):
-                    print(f"  [HARVEST] Cases GQL: non-dict response (network/proxy error)", flush=True)
-                    _case_err[scope_wl_id or "unfiltered"] = True
-                    break
-                if cr.get("errors"):
-                    err_msg = cr["errors"][0].get("message", "")[:200]
-                    print(f"  [HARVEST] Cases GQL error: {err_msg}", flush=True)
-                    _case_err[scope_wl_id or "unfiltered"] = True
-                    return None  # caller will retry without productTypes
-                c_data  = (cr.get("data") or {}).get("cases") or {}
-                c_items = c_data.get("cases") or [] if isinstance(c_data, dict) else []
-                cases_out.extend(c_items)
-                new_cur = c_data.get("cursor") if isinstance(c_data, dict) else None
-                print(f"  [HARVEST] Cases page {c_page}: {len(c_items)} "
-                      f"(total so far: {len(cases_out)}, totalCount={c_data.get('totalCount','?')})",
-                      flush=True)
-                if not c_items or not new_cur or new_cur == c_cursor:
-                    break
-                c_cursor = new_cur
-            _case_err[scope_wl_id or "unfiltered"] = False        # a clean answer (the retry without productTypes included) clears an earlier failure
-            return cases_out
-
-        # Accounts without `unfiltered_system_access` (the same accounts that
-        # require a watchlistId for `systems`) get "At least one mandatory
-        # argument is required..." from an unscoped cases query -- confirmed
-        # live against a real account (186 systems via watchlist, 0 cases
-        # from the unscoped query, 149 cases when scoped to the same
-        # watchlist). Scope per configured watchlist when present, same
-        # pattern as the risk instances and systems fetches.
-        if watchlist_ids:
+        def _do_cases_section():
+            print("  [HARVEST] Fetching support cases...", flush=True)
             all_cases = []
-            _case_seen = set()
-            for _wl_id in watchlist_ids:
-                _wl_cases = _fetch_cases_pages(with_product_types=True, scope_wl_id=_wl_id)
-                if _wl_cases is None:
-                    _wl_cases = _fetch_cases_pages(with_product_types=False, scope_wl_id=_wl_id) or []
-                print(f"  [HARVEST] Cases (watchlist={_wl_id}): {len(_wl_cases)}", flush=True)
-                for _c in _wl_cases:
-                    _cid = _c.get("caseId")
-                    if _cid and _cid not in _case_seen:
-                        _case_seen.add(_cid)
-                        all_cases.append(_c)
-        else:
-            # First attempt with productTypes filter; if corp proxy rejects enum, retry without
-            _cases_result = _fetch_cases_pages(with_product_types=True)
-            if _cases_result is None:
-                print("  [HARVEST] Cases: retrying without productTypes filter...", flush=True)
-                _cases_result = _fetch_cases_pages(with_product_types=False) or []
-            all_cases = _cases_result or []
-            if not all_cases and _early_watchlists:
-                _restricted_scope = True
+            _restricted_scope_local = False
+
+            def _fetch_cases_pages(with_product_types=True, scope_wl_id=None):
+                """Paginate all cases. Returns list of case dicts, or None on GQL error."""
+                cases_out = []
+                c_cursor = None
+                c_page = 0
+                while True:
+                    c_page += 1
+                    _, cr = _gql(token, _Q("cases_page", after=_A("after", c_cursor), product_types=_A("all_product_types", with_product_types), scope=_A("scope", scope_wl_id)))
+                    if not isinstance(cr, dict):
+                        print(f"  [HARVEST] Cases GQL: non-dict response (network/proxy error)", flush=True)
+                        _case_err[scope_wl_id or "unfiltered"] = True
+                        break
+                    if cr.get("errors"):
+                        err_msg = cr["errors"][0].get("message", "")[:200]
+                        print(f"  [HARVEST] Cases GQL error: {err_msg}", flush=True)
+                        _case_err[scope_wl_id or "unfiltered"] = True
+                        return None  # caller will retry without productTypes
+                    c_data  = (cr.get("data") or {}).get("cases") or {}
+                    c_items = c_data.get("cases") or [] if isinstance(c_data, dict) else []
+                    cases_out.extend(c_items)
+                    new_cur = c_data.get("cursor") if isinstance(c_data, dict) else None
+                    print(f"  [HARVEST] Cases page {c_page}: {len(c_items)} "
+                          f"(total so far: {len(cases_out)}, totalCount={c_data.get('totalCount','?')})",
+                          flush=True)
+                    if not c_items or not new_cur or new_cur == c_cursor:
+                        break
+                    c_cursor = new_cur
+                _case_err[scope_wl_id or "unfiltered"] = False        # a clean answer (the retry without productTypes included) clears an earlier failure
+                return cases_out
+
+            # Accounts without `unfiltered_system_access` (the same accounts that
+            # require a watchlistId for `systems`) get "At least one mandatory
+            # argument is required..." from an unscoped cases query -- confirmed
+            # live against a real account (186 systems via watchlist, 0 cases
+            # from the unscoped query, 149 cases when scoped to the same
+            # watchlist). Scope per configured watchlist when present, same
+            # pattern as the risk instances and systems fetches.
+            if watchlist_ids:
+                all_cases = []
                 _case_seen = set()
-                for _wl_id in _early_watchlists:
+                for _wl_id in watchlist_ids:
                     _wl_cases = _fetch_cases_pages(with_product_types=True, scope_wl_id=_wl_id)
                     if _wl_cases is None:
                         _wl_cases = _fetch_cases_pages(with_product_types=False, scope_wl_id=_wl_id) or []
+                    print(f"  [HARVEST] Cases (watchlist={_wl_id}): {len(_wl_cases)}", flush=True)
                     for _c in _wl_cases:
                         _cid = _c.get("caseId")
                         if _cid and _cid not in _case_seen:
                             _case_seen.add(_cid)
                             all_cases.append(_c)
-                print(f"  [HARVEST] Cases via {len(_early_watchlists)} discovered watchlist(s): {len(all_cases)}", flush=True)
-                if all_cases:
-                    _case_err.pop("unfiltered", None)      # same: the privilege refusal that led to the per-watchlist queries is not a failure
-        print(f"  [HARVEST] Cases total: {len(all_cases)}", flush=True)
+            else:
+                # First attempt with productTypes filter; if corp proxy rejects enum, retry without
+                _cases_result = _fetch_cases_pages(with_product_types=True)
+                if _cases_result is None:
+                    print("  [HARVEST] Cases: retrying without productTypes filter...", flush=True)
+                    _cases_result = _fetch_cases_pages(with_product_types=False) or []
+                all_cases = _cases_result or []
+                if not all_cases and _early_watchlists:
+                    _restricted_scope_local = True
+                    _case_seen = set()
+                    for _wl_id in _early_watchlists:
+                        _wl_cases = _fetch_cases_pages(with_product_types=True, scope_wl_id=_wl_id)
+                        if _wl_cases is None:
+                            _wl_cases = _fetch_cases_pages(with_product_types=False, scope_wl_id=_wl_id) or []
+                        for _c in _wl_cases:
+                            _cid = _c.get("caseId")
+                            if _cid and _cid not in _case_seen:
+                                _case_seen.add(_cid)
+                                all_cases.append(_c)
+                    print(f"  [HARVEST] Cases via {len(_early_watchlists)} discovered watchlist(s): {len(all_cases)}", flush=True)
+                    if all_cases:
+                        _case_err.pop("unfiltered", None)      # same: the privilege refusal that led to the per-watchlist queries is not a failure
+            print(f"  [HARVEST] Cases total: {len(all_cases)}", flush=True)
+            return all_cases, _restricted_scope_local
+
+        # Run the three independent sections concurrently -- see the comment above
+        # _do_clusters_section for why this is safe. _restricted_scope is the OR of
+        # whatever either of the last two found (only one of them can discover it in
+        # practice -- an account is either unfiltered-privileged or not -- but OR is
+        # correct either way and avoids relying on which one happens to finish first).
+        with ThreadPoolExecutor(max_workers=3, thread_name_prefix='aiq-section') as _sec_pool:
+            _fut_clusters = _sec_pool.submit(_do_clusters_section)
+            _fut_risk = _sec_pool.submit(_do_risk_instances_section)
+            _fut_cases = _sec_pool.submit(_do_cases_section)
+            all_clusters = _fut_clusters.result()
+            all_risk_instances, _restricted_scope_from_risk = _fut_risk.result()
+            all_cases, _restricted_scope_from_cases = _fut_cases.result()
+        _restricted_scope = _restricted_scope_from_risk or _restricted_scope_from_cases
 
         # Accounts without `unfiltered_system_access` need a watchlistId on
         # every account-scoped query below (customers/sites/sustainability/
@@ -5501,244 +5572,289 @@ def _do_full_harvest(watchlist_ids=None, account=None):
         _all_scopes = list(_early_watchlists) if (_restricted_scope and _early_watchlists and not watchlist_ids) else [_scope_wl0]
         def _scope_arg(_w): return _A("scope", _w)
 
-        # 8. Fetch customers (with sustainability)
-        customers, _cust_seen = [], set()
-        for _w in _all_scopes:
-            _after, _guard = "", 0
-            while _guard < 100:   # page with the `after` cursor; a full page of 100 may not be the last
-                _guard += 1
-                _, cust_resp = _gql(token, _Q("customers_page", after=_A("after", _after), scope=_scope_arg(_w)))
-                _cc = (((cust_resp.get("data") or {}).get("customers")) or {}) if isinstance(cust_resp, dict) else {}
-                _pg = _cc.get("customers") or []
-                for _c in _pg:
-                    if _c.get("id") not in _cust_seen:
-                        _cust_seen.add(_c.get("id")); customers.append(_c)
-                _cur = _cc.get("cursor") or ""
-                if len(_pg) < 100 or not _cur or _cur == _after:
-                    break
-                _after = _cur
+        # 8. Fetch customers, recommendations, sites, sustainability, official health
+        # score, case/risks/workload summary, StorageGRID capacity forecast, success
+        # plans, OS version catalog and contract renewals -- ten independent
+        # account-scoped queries, none reading another's output, each already wrapped
+        # in its own try/except (a failure here stays isolated exactly as it was
+        # sequentially). Run concurrently on one pool; same _AIQ_BUDGET-gated safety
+        # as the sections above. _phase() is called once for the whole group instead
+        # of once per task to avoid several threads racing to mutate the single
+        # shared harvest-progress/phase-timing state at once.
+        _phase("Fetching customers, recommendations, sites and other account-scoped data (parallel)...")
 
-        # ── TAM: Recommendations ──
-        tam_recommendations = []
-        try:
-            print("  [HARVEST] Fetching TAM recommendations...", flush=True)
-            _phase("Fetching TAM recommendations...")
-            _rec_seen = set()
-            for _w in _all_scopes:
-                _, rec_resp = _gql(token, _Q("recommendations", scope=_scope_arg(_w)))
-                for _r in ((rec_resp.get("data") or {}).get("recommendations") or [] if isinstance(rec_resp, dict) else []):
-                    _k = (_r.get("recommendation"), _r.get("category"))
-                    if _k not in _rec_seen:
-                        _rec_seen.add(_k); tam_recommendations.append(_r)
-            print(f"  [HARVEST] Recommendations: {len(tam_recommendations)}", flush=True)
-        except Exception as e:
-            print(f"  [HARVEST] WARNING: Recommendations failed: {e}", flush=True)
-
-        # ── TAM: Sites ──
-        tam_sites = []
-        try:
-            print("  [HARVEST] Fetching TAM sites...", flush=True)
-            _phase("Fetching TAM sites...")
-            _site_seen = set()
+        def _do_customers():
+            customers, _cust_seen = [], set()
             for _w in _all_scopes:
                 _after, _guard = "", 0
                 while _guard < 100:   # page with the `after` cursor; a full page of 100 may not be the last
                     _guard += 1
-                    _, sites_resp = _gql(token, _Q("sites_page", after=_A("after", _after), scope=_scope_arg(_w)))
-                    _sc = (((sites_resp.get("data") or {}).get("sites")) or {}) if isinstance(sites_resp, dict) else {}
-                    _pg = _sc.get("sites") or []
-                    for _st in _pg:
-                        if _st.get("id") not in _site_seen:
-                            _site_seen.add(_st.get("id")); tam_sites.append(_st)
-                    _cur = _sc.get("cursor") or ""
+                    _, cust_resp = _gql(token, _Q("customers_page", after=_A("after", _after), scope=_scope_arg(_w)))
+                    _cc = (((cust_resp.get("data") or {}).get("customers")) or {}) if isinstance(cust_resp, dict) else {}
+                    _pg = _cc.get("customers") or []
+                    for _c in _pg:
+                        if _c.get("id") not in _cust_seen:
+                            _cust_seen.add(_c.get("id")); customers.append(_c)
+                    _cur = _cc.get("cursor") or ""
                     if len(_pg) < 100 or not _cur or _cur == _after:
                         break
                     _after = _cur
-            print(f"  [HARVEST] Sites: {len(tam_sites)}", flush=True)
-        except Exception as e:
-            print(f"  [HARVEST] WARNING: Sites failed: {e}", flush=True)
+            return customers
 
-        # ── TAM: Sustainability Score ──
-        tam_sustainability = []
-        try:
-            print("  [HARVEST] Fetching sustainability score...", flush=True)
-            _phase("Fetching sustainability score...")
-            # a score is per scope, not additive: use the first watchlist that reports one
-            for _w in _all_scopes:
-                _, sust_resp = _gql(token, _Q("sustainability_score", call=(_A("sustainability_call_scoped", _w) if _w else _A("sustainability_call", True))))
-                tam_sustainability = (((sust_resp.get("data") or {}).get("sustainabilityScore") or {}).get("sustainabilityScores")) or [] if isinstance(sust_resp, dict) else []
-                if tam_sustainability:
-                    break
-            print(f"  [HARVEST] Sustainability scores: {len(tam_sustainability)}", flush=True)
-        except Exception as e:
-            print(f"  [HARVEST] WARNING: Sustainability failed: {e}", flush=True)
+        def _do_recommendations():
+            # ── TAM: Recommendations ──
+            tam_recommendations = []
+            try:
+                print("  [HARVEST] Fetching TAM recommendations...", flush=True)
+                _rec_seen = set()
+                for _w in _all_scopes:
+                    _, rec_resp = _gql(token, _Q("recommendations", scope=_scope_arg(_w)))
+                    for _r in ((rec_resp.get("data") or {}).get("recommendations") or [] if isinstance(rec_resp, dict) else []):
+                        _k = (_r.get("recommendation"), _r.get("category"))
+                        if _k not in _rec_seen:
+                            _rec_seen.add(_k); tam_recommendations.append(_r)
+                print(f"  [HARVEST] Recommendations: {len(tam_recommendations)}", flush=True)
+            except Exception as e:
+                print(f"  [HARVEST] WARNING: Recommendations failed: {e}", flush=True)
+            return tam_recommendations
 
-        # ── TAM: Official Active IQ Health Score ──────────────────────────
-        # Active IQ's own authoritative 0-100 health score for this account/
-        # scope (distinct from this tool's own risk-based scoring), confirmed
-        # live via GraphQL introspection (2026-09-17) as `summary { healthScore
-        # { overallHealthScore kpis { ... } } }`. Returned as a single object
-        # per watchlist scope -- stored as a one-element list (matching the
-        # tamSustainability shape) so the existing per-account merge logic
-        # (_MERGE_LIST_FIELDS) applies unchanged.
-        tam_official_health_score = []
-        try:
-            print("  [HARVEST] Fetching official Active IQ health score...", flush=True)
-            _phase("Fetching official Active IQ health score...")
-            _hs = None
-            for _w in _all_scopes:
-              _, hs_resp = _gql(token, _Q("health_score_scope", scope=_scope_arg(_w)))
-              _hs = (((hs_resp.get("data") or {}).get("summary") or {}).get("healthScore")) if isinstance(hs_resp, dict) else None
-              if _hs and _hs.get("overallHealthScore") is not None:
-                  break
-            if _hs and _hs.get("overallHealthScore") is not None:
-                tam_official_health_score = [_hs]
-                print(f"  [HARVEST] Official health score: {_hs.get('overallHealthScore')}/100", flush=True)
-            else:
-                print("  [HARVEST] Official health score: not reported for this scope", flush=True)
-        except Exception as e:
-            print(f"  [HARVEST] WARNING: Official health score failed: {e}", flush=True)
+        def _do_sites():
+            # ── TAM: Sites ──
+            tam_sites = []
+            try:
+                print("  [HARVEST] Fetching TAM sites...", flush=True)
+                _site_seen = set()
+                for _w in _all_scopes:
+                    _after, _guard = "", 0
+                    while _guard < 100:   # page with the `after` cursor; a full page of 100 may not be the last
+                        _guard += 1
+                        _, sites_resp = _gql(token, _Q("sites_page", after=_A("after", _after), scope=_scope_arg(_w)))
+                        _sc = (((sites_resp.get("data") or {}).get("sites")) or {}) if isinstance(sites_resp, dict) else {}
+                        _pg = _sc.get("sites") or []
+                        for _st in _pg:
+                            if _st.get("id") not in _site_seen:
+                                _site_seen.add(_st.get("id")); tam_sites.append(_st)
+                        _cur = _sc.get("cursor") or ""
+                        if len(_pg) < 100 or not _cur or _cur == _after:
+                            break
+                        _after = _cur
+                print(f"  [HARVEST] Sites: {len(tam_sites)}", flush=True)
+            except Exception as e:
+                print(f"  [HARVEST] WARNING: Sites failed: {e}", flush=True)
+            return tam_sites
 
-        # Active IQ's own support-case summary (counts and trend) and risk counts (by severity and impact area) for the account/scope,
-        # stored as a one-element list per account like the health score above.
-        tam_case_summary, tam_risks_count, tam_workload_summary = [], [], []
-        for _name, _key, _out in (("case_summary", "caseSummary", tam_case_summary), ("risks_count", "risksCount", tam_risks_count),
-                                  ("workload_summary", "workloadSummary", tam_workload_summary)):
+        def _do_sustainability():
+            # ── TAM: Sustainability Score ──
+            tam_sustainability = []
+            try:
+                print("  [HARVEST] Fetching sustainability score...", flush=True)
+                # a score is per scope, not additive: use the first watchlist that reports one
+                for _w in _all_scopes:
+                    _, sust_resp = _gql(token, _Q("sustainability_score", call=(_A("sustainability_call_scoped", _w) if _w else _A("sustainability_call", True))))
+                    tam_sustainability = (((sust_resp.get("data") or {}).get("sustainabilityScore") or {}).get("sustainabilityScores")) or [] if isinstance(sust_resp, dict) else []
+                    if tam_sustainability:
+                        break
+                print(f"  [HARVEST] Sustainability scores: {len(tam_sustainability)}", flush=True)
+            except Exception as e:
+                print(f"  [HARVEST] WARNING: Sustainability failed: {e}", flush=True)
+            return tam_sustainability
+
+        def _do_official_health_score():
+            # ── TAM: Official Active IQ Health Score ──────────────────────────
+            # Active IQ's own authoritative 0-100 health score for this account/
+            # scope (distinct from this tool's own risk-based scoring), confirmed
+            # live via GraphQL introspection (2026-09-17) as `summary { healthScore
+            # { overallHealthScore kpis { ... } } }`. Returned as a single object
+            # per watchlist scope -- stored as a one-element list (matching the
+            # tamSustainability shape) so the existing per-account merge logic
+            # (_MERGE_LIST_FIELDS) applies unchanged.
+            tam_official_health_score = []
+            try:
+                print("  [HARVEST] Fetching official Active IQ health score...", flush=True)
+                _hs = None
+                for _w in _all_scopes:
+                  _, hs_resp = _gql(token, _Q("health_score_scope", scope=_scope_arg(_w)))
+                  _hs = (((hs_resp.get("data") or {}).get("summary") or {}).get("healthScore")) if isinstance(hs_resp, dict) else None
+                  if _hs and _hs.get("overallHealthScore") is not None:
+                      break
+                if _hs and _hs.get("overallHealthScore") is not None:
+                    tam_official_health_score = [_hs]
+                    print(f"  [HARVEST] Official health score: {_hs.get('overallHealthScore')}/100", flush=True)
+                else:
+                    print("  [HARVEST] Official health score: not reported for this scope", flush=True)
+            except Exception as e:
+                print(f"  [HARVEST] WARNING: Official health score failed: {e}", flush=True)
+            return tam_official_health_score
+
+        def _do_case_risk_workload_summary():
+            # Active IQ's own support-case summary (counts and trend) and risk counts (by severity and impact area) for the account/scope,
+            # stored as a one-element list per account like the health score above.
+            tam_case_summary, tam_risks_count, tam_workload_summary = [], [], []
+            for _name, _key, _out in (("case_summary", "caseSummary", tam_case_summary), ("risks_count", "risksCount", tam_risks_count),
+                                      ("workload_summary", "workloadSummary", tam_workload_summary)):
+                try:
+                    for _w in _all_scopes:
+                        _, _r = _gql(token, _Q(_name, scope=_scope_arg(_w)))
+                        _o = ((_r.get("data") or {}).get(_key)) if isinstance(_r, dict) else None
+                        if _o:
+                            _out.append(_o)
+                            break
+                    print(f"  [HARVEST] Active IQ {_key}: {'received' if _out else 'not reported for this scope'}", flush=True)
+                except Exception as e:
+                    print(f"  [HARVEST] WARNING: {_key} failed: {e}", flush=True)
+            return tam_case_summary, tam_risks_count, tam_workload_summary
+
+        def _do_sg_forecast():
+            # Active IQ's StorageGRID capacity forecast (sites passing 80% within 3, 6 and 12 months): a list of intervals.
+            tam_sg_forecast = []
             try:
                 for _w in _all_scopes:
-                    _, _r = _gql(token, _Q(_name, scope=_scope_arg(_w)))
-                    _o = ((_r.get("data") or {}).get(_key)) if isinstance(_r, dict) else None
+                    _, _r = _gql(token, _Q("sg_capacity_forecast", scope=_scope_arg(_w)))
+                    _o = ((_r.get("data") or {}).get("StorageGridCapacityExceededForecast")) if isinstance(_r, dict) else None
                     if _o:
-                        _out.append(_o)
+                        tam_sg_forecast = [x for x in _o if isinstance(x, dict)]
                         break
-                print(f"  [HARVEST] Active IQ {_key}: {'received' if _out else 'not reported for this scope'}", flush=True)
+                print(f"  [HARVEST] StorageGRID capacity forecast: {len(tam_sg_forecast)} interval(s)", flush=True)
             except Exception as e:
-                print(f"  [HARVEST] WARNING: {_key} failed: {e}", flush=True)
+                print(f"  [HARVEST] WARNING: StorageGRID capacity forecast failed: {e}", flush=True)
+            return tam_sg_forecast
 
-        # Active IQ's StorageGRID capacity forecast (sites passing 80% within 3, 6 and 12 months): a list of intervals.
-        tam_sg_forecast = []
-        try:
-            for _w in _all_scopes:
-                _, _r = _gql(token, _Q("sg_capacity_forecast", scope=_scope_arg(_w)))
-                _o = ((_r.get("data") or {}).get("StorageGridCapacityExceededForecast")) if isinstance(_r, dict) else None
-                if _o:
-                    tam_sg_forecast = [x for x in _o if isinstance(x, dict)]
-                    break
-            print(f"  [HARVEST] StorageGRID capacity forecast: {len(tam_sg_forecast)} interval(s)", flush=True)
-        except Exception as e:
-            print(f"  [HARVEST] WARNING: StorageGRID capacity forecast failed: {e}", flush=True)
+        def _do_success_plans():
+            # ── TAM: Success Plans (real Active IQ CSP data) ──────────────────────
+            # Digital Advisor's own Success Plans feature -- confirmed live via
+            # GraphQL schema introspection (2026-09-16) that this is a real,
+            # queryable AND writable API (successPlan query, createSuccessPlan/
+            # updateSuccessPlan mutations), not a workflow-only concept as first
+            # assumed when this tab was built. Returned grouped by nagpId/nagpName
+            # (NetApp Account Group Profile -- the same per-customer grouping key
+            # already harvested onto every system as s.nagpId/nagpName); flattened
+            # here into one row per real CustomerSuccessPlan, tagged with its
+            # nagpId/nagpName so the UI can show which customer it belongs to
+            # even though Active IQ's own scope object may reference a narrower
+            # site/cluster. Mutations (create/update) are called directly from the
+            # browser via _callAIQMutation, same as risk acknowledgement -- there
+            # is no dedicated server-side write endpoint for this.
+            tam_success_plans = []
+            try:
+                print("  [HARVEST] Fetching Success Plans (real Active IQ CSP data)...", flush=True)
+                _sp_details, _sp_after, _sp_guard = [], "", 0
+                while _sp_guard < 100:   # page with the cursor; was a single page of 200 customers
+                    _sp_guard += 1
+                    _, sp_resp = _gql(token, _Q("success_plans_page", after=_A("after", _sp_after)))
+                    _spd = ((sp_resp.get("data") or {}).get("successPlan") or {}) if isinstance(sp_resp, dict) else {}
+                    _sp_pg = _spd.get("details") or []
+                    _sp_details.extend(_sp_pg)
+                    _spc = _spd.get("cursor") or ""
+                    if not _sp_pg or not _spc or _spc == _sp_after:
+                        break
+                    _sp_after = _spc
+                for _grp in _sp_details:
+                    for _plan in (_grp.get("successPlans") or []):
+                        # Older code/UI read a single `tamNotes` string; the API's real field is `notes`
+                        # (a list of {name,email,date,message}). Keep both so nothing downstream breaks.
+                        _plan["tamNotes"] = "\n".join(n.get("message") or "" for n in (_plan.get("notes") or []) if n)
+                        _plan["nagpId"] = _grp.get("nagpId", "")
+                        _plan["nagpName"] = _grp.get("nagpName", "")
+                        tam_success_plans.append(_plan)
+                print(f"  [HARVEST] Success Plans: {len(tam_success_plans)} across {len(_sp_details)} customer(s)", flush=True)
+            except Exception as e:
+                print(f"  [HARVEST] WARNING: Success Plans failed: {e}", flush=True)
+            return tam_success_plans
 
-        # ── TAM: Success Plans (real Active IQ CSP data) ──────────────────────
-        # Digital Advisor's own Success Plans feature -- confirmed live via
-        # GraphQL schema introspection (2026-09-16) that this is a real,
-        # queryable AND writable API (successPlan query, createSuccessPlan/
-        # updateSuccessPlan mutations), not a workflow-only concept as first
-        # assumed when this tab was built. Returned grouped by nagpId/nagpName
-        # (NetApp Account Group Profile -- the same per-customer grouping key
-        # already harvested onto every system as s.nagpId/nagpName); flattened
-        # here into one row per real CustomerSuccessPlan, tagged with its
-        # nagpId/nagpName so the UI can show which customer it belongs to
-        # even though Active IQ's own scope object may reference a narrower
-        # site/cluster. Mutations (create/update) are called directly from the
-        # browser via _callAIQMutation, same as risk acknowledgement -- there
-        # is no dedicated server-side write endpoint for this.
-        tam_success_plans = []
-        try:
-            print("  [HARVEST] Fetching Success Plans (real Active IQ CSP data)...", flush=True)
-            _phase("Fetching Success Plans (real Active IQ CSP data)...")
-            _sp_details, _sp_after, _sp_guard = [], "", 0
-            while _sp_guard < 100:   # page with the cursor; was a single page of 200 customers
-                _sp_guard += 1
-                _, sp_resp = _gql(token, _Q("success_plans_page", after=_A("after", _sp_after)))
-                _spd = ((sp_resp.get("data") or {}).get("successPlan") or {}) if isinstance(sp_resp, dict) else {}
-                _sp_pg = _spd.get("details") or []
-                _sp_details.extend(_sp_pg)
-                _spc = _spd.get("cursor") or ""
-                if not _sp_pg or not _spc or _spc == _sp_after:
-                    break
-                _sp_after = _spc
-            for _grp in _sp_details:
-                for _plan in (_grp.get("successPlans") or []):
-                    # Older code/UI read a single `tamNotes` string; the API's real field is `notes`
-                    # (a list of {name,email,date,message}). Keep both so nothing downstream breaks.
-                    _plan["tamNotes"] = "\n".join(n.get("message") or "" for n in (_plan.get("notes") or []) if n)
-                    _plan["nagpId"] = _grp.get("nagpId", "")
-                    _plan["nagpName"] = _grp.get("nagpName", "")
-                    tam_success_plans.append(_plan)
-            print(f"  [HARVEST] Success Plans: {len(tam_success_plans)} across {len(_sp_details)} customer(s)", flush=True)
-        except Exception as e:
-            print(f"  [HARVEST] WARNING: Success Plans failed: {e}", flush=True)
+        def _do_os_versions():
+            # ── TAM: OS Version Catalog ──
+            tam_os_versions = []
+            try:
+                print("  [HARVEST] Fetching OS version catalog...", flush=True)
+                tam_os_versions, _osv_after, _osv_guard = [], "", 0
+                while _osv_guard < 100:   # page with the cursor; was one page of 500
+                    _osv_guard += 1
+                    _, osv_resp = _gql(token, _Q("os_versions_page", after=_A("after", _osv_after)))
+                    _osvd = ((osv_resp.get("data") or {}).get("osVersions") or {}) if isinstance(osv_resp, dict) else {}
+                    _osv_pg = _osvd.get("osVersions") or []
+                    tam_os_versions.extend(_osv_pg)
+                    _osvc = _osvd.get("cursor") or ""
+                    if len(_osv_pg) < 500 or not _osvc or _osvc == _osv_after:
+                        break
+                    _osv_after = _osvc
+                print(f"  [HARVEST] OS versions: {len(tam_os_versions)}", flush=True)
 
-        # ── TAM: OS Version Catalog ──
-        tam_os_versions = []
-        try:
-            print("  [HARVEST] Fetching OS version catalog...", flush=True)
-            _phase("Fetching OS version catalog...")
-            tam_os_versions, _osv_after, _osv_guard = [], "", 0
-            while _osv_guard < 100:   # page with the cursor; was one page of 500
-                _osv_guard += 1
-                _, osv_resp = _gql(token, _Q("os_versions_page", after=_A("after", _osv_after)))
-                _osvd = ((osv_resp.get("data") or {}).get("osVersions") or {}) if isinstance(osv_resp, dict) else {}
-                _osv_pg = _osvd.get("osVersions") or []
-                tam_os_versions.extend(_osv_pg)
-                _osvc = _osvd.get("cursor") or ""
-                if len(_osv_pg) < 500 or not _osvc or _osvc == _osv_after:
-                    break
-                _osv_after = _osvc
-            print(f"  [HARVEST] OS versions: {len(tam_os_versions)}", flush=True)
+                # ── Fill gaps: query specifically for fleet OS versions not in first page ──
+                _cached_versions = set(v.get("osVersion", "") for v in tam_os_versions)
+                _fleet_versions = set()
+                for _s in all_systems:
+                    _osv_str = _s.get("osVersion") or ""
+                    if _osv_str:
+                        _fleet_versions.add(_osv_str)
+                _missing = sorted(_fleet_versions - _cached_versions)
+                if _missing:
+                    # Query in batches of 50
+                    _extra_count = 0
+                    for _i in range(0, len(_missing), 50):
+                        _batch = _missing[_i:_i+50]
+                        _ver_list = json.dumps(_batch)
+                        _, _extra_resp = _gql(token, _Q("os_versions_by_name", versions=_ver_list))
+                        _extra_versions = ((_extra_resp.get("data") or {}).get("osVersions", {}).get("osVersions")) or [] if isinstance(_extra_resp, dict) else []
+                        tam_os_versions.extend(_extra_versions)
+                        _extra_count += len(_extra_versions)
+                    if _extra_count:
+                        print(f"  [HARVEST] OS versions (fleet-targeted): +{_extra_count} for {len(_missing)} fleet versions", flush=True)
+            except Exception as e:
+                print(f"  [HARVEST] WARNING: OS versions failed: {e}", flush=True)
+            return tam_os_versions
 
-            # ── Fill gaps: query specifically for fleet OS versions not in first page ──
-            _cached_versions = set(v.get("osVersion", "") for v in tam_os_versions)
-            _fleet_versions = set()
-            for _s in all_systems:
-                _osv_str = _s.get("osVersion") or ""
-                if _osv_str:
-                    _fleet_versions.add(_osv_str)
-            _missing = sorted(_fleet_versions - _cached_versions)
-            if _missing:
-                # Query in batches of 50
-                _extra_count = 0
-                for _i in range(0, len(_missing), 50):
-                    _batch = _missing[_i:_i+50]
-                    _ver_list = json.dumps(_batch)
-                    _, _extra_resp = _gql(token, _Q("os_versions_by_name", versions=_ver_list))
-                    _extra_versions = ((_extra_resp.get("data") or {}).get("osVersions", {}).get("osVersions")) or [] if isinstance(_extra_resp, dict) else []
-                    tam_os_versions.extend(_extra_versions)
-                    _extra_count += len(_extra_versions)
-                if _extra_count:
-                    print(f"  [HARVEST] OS versions (fleet-targeted): +{_extra_count} for {len(_missing)} fleet versions", flush=True)
-        except Exception as e:
-            print(f"  [HARVEST] WARNING: OS versions failed: {e}", flush=True)
+        def _do_renewals():
+            # ── TAM: Contract Renewals with Lifecycle Events ──
+            tam_renewals = []
+            try:
+                print("  [HARVEST] Fetching contract renewals...", flush=True)
+                _ren_seen = set()
+                for _w in _all_scopes:
+                  # page through the whole result (the query returns a totalCount and an `after` cursor); it used to stop at the first 200
+                  _after, _got, _guard = "", 0, 0
+                  while _guard < 200:
+                    _guard += 1
+                    _, ren_resp = _gql(token, _Q("contract_renewals_page", after=_A("after", _after), scope=_scope_arg(_w)))
+                    _rc = (((ren_resp.get("data") or {}).get("systemContractRenewals")) or {}) if isinstance(ren_resp, dict) else {}
+                    _page = _rc.get("systems") or []
+                    for _rs in _page:
+                      if _rs.get("serialNumber") not in _ren_seen:
+                        _ren_seen.add(_rs.get("serialNumber")); tam_renewals.append(_rs)
+                    _got += len(_page)
+                    _cur = _rc.get("cursor") or ""
+                    if not _page or not _cur or _cur == _after or _got >= int(_rc.get("totalCount") or 0):
+                      break
+                    _after = _cur
+                # .get("systemContractRenewals", {}) only applies its default when the key
+                # is MISSING — GraphQL can return {"data": {"systemContractRenewals": null}}
+                # (e.g. no privilege/no systems in scope), where the key exists with value
+                # None, crashing the chained .get("systems") call. Use "or {}" instead.
+                print(f"  [HARVEST] Renewals with lifecycle events: {len(tam_renewals)}", flush=True)
+            except Exception as e:
+                print(f"  [HARVEST] WARNING: Contract renewals failed: {e}", flush=True)
+            return tam_renewals
 
-        # ── TAM: Contract Renewals with Lifecycle Events ──
-        tam_renewals = []
-        try:
-            print("  [HARVEST] Fetching contract renewals...", flush=True)
-            _phase("Fetching contract renewals...")
-            _ren_seen = set()
-            for _w in _all_scopes:
-              # page through the whole result (the query returns a totalCount and an `after` cursor); it used to stop at the first 200
-              _after, _got, _guard = "", 0, 0
-              while _guard < 200:
-                _guard += 1
-                _, ren_resp = _gql(token, _Q("contract_renewals_page", after=_A("after", _after), scope=_scope_arg(_w)))
-                _rc = (((ren_resp.get("data") or {}).get("systemContractRenewals")) or {}) if isinstance(ren_resp, dict) else {}
-                _page = _rc.get("systems") or []
-                for _rs in _page:
-                  if _rs.get("serialNumber") not in _ren_seen:
-                    _ren_seen.add(_rs.get("serialNumber")); tam_renewals.append(_rs)
-                _got += len(_page)
-                _cur = _rc.get("cursor") or ""
-                if not _page or not _cur or _cur == _after or _got >= int(_rc.get("totalCount") or 0):
-                  break
-                _after = _cur
-            # .get("systemContractRenewals", {}) only applies its default when the key
-            # is MISSING — GraphQL can return {"data": {"systemContractRenewals": null}}
-            # (e.g. no privilege/no systems in scope), where the key exists with value
-            # None, crashing the chained .get("systems") call. Use "or {}" instead.
-            print(f"  [HARVEST] Renewals with lifecycle events: {len(tam_renewals)}", flush=True)
-        except Exception as e:
-            print(f"  [HARVEST] WARNING: Contract renewals failed: {e}", flush=True)
+        with ThreadPoolExecutor(max_workers=10, thread_name_prefix='aiq-tam') as _tam_pool:
+            _fut_customers = _tam_pool.submit(_do_customers)
+            _fut_recs = _tam_pool.submit(_do_recommendations)
+            _fut_sites = _tam_pool.submit(_do_sites)
+            _fut_sust = _tam_pool.submit(_do_sustainability)
+            _fut_hs = _tam_pool.submit(_do_official_health_score)
+            _fut_crw = _tam_pool.submit(_do_case_risk_workload_summary)
+            _fut_sgf = _tam_pool.submit(_do_sg_forecast)
+            _fut_sp = _tam_pool.submit(_do_success_plans)
+            _fut_osv = _tam_pool.submit(_do_os_versions)
+            _fut_ren = _tam_pool.submit(_do_renewals)
+            customers = _fut_customers.result()
+            tam_recommendations = _fut_recs.result()
+            tam_sites = _fut_sites.result()
+            tam_sustainability = _fut_sust.result()
+            tam_official_health_score = _fut_hs.result()
+            tam_case_summary, tam_risks_count, tam_workload_summary = _fut_crw.result()
+            tam_sg_forecast = _fut_sgf.result()
+            tam_success_plans = _fut_sp.result()
+            tam_os_versions = _fut_osv.result()
+            tam_renewals = _fut_ren.result()
 
         # 9. Build risksBySerial lookup from riskInstances
         risks_by_serial = {}

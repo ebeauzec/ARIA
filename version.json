@@ -1,8 +1,8 @@
 {
-  "version": "5.6.1041",
+  "version": "5.6.1042",
   "major": 5,
   "minor": 6,
-  "patch": 1041,
+  "patch": 1042,
   "date": "2026-12-31",
-  "notes": "Release gate parallelization and dev-tooling reliability fixes"
+  "notes": "Parallelized AIQ harvest fetch phases for faster large-account syncs"
 }
