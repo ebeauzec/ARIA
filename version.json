@@ -1,8 +1,8 @@
 {
-  "version": "5.6.1038",
+  "version": "5.6.1039",
   "major": 5,
   "minor": 6,
-  "patch": 1038,
-  "date": "2026-12-30",
-  "notes": "Architecture check appliance-count definition fix"
+  "patch": 1039,
+  "date": "2026-12-31",
+  "notes": "Content checks"
 }
