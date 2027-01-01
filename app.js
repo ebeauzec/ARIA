@@ -58,9 +58,26 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.1042";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.1043";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.1043",
+    date: "2027-01-01",
+    title: "Content accuracy and relevance",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Quarantined stale historical sections in CONTEXT.md and added README's missing Service History row",
+          "Fixed remaining internal codename leaks into customer-facing text",
+          "Fixed a cross-product wording bug where a StorageGRID/E-Series advisory explanation and a security bulletin named ONTAP specifically",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.1042",
     date: "2026-12-31",
@@ -19113,15 +19130,7 @@ const MOCK_SYSTEMS = [
       historicalCapacityMonths: [700.0, 730.0, 760.0, 790.0, 820.0, 850.0],
       projectedCapacityMonths: [880.0, 910.0, 940.0]
     },
-    securityBulletins: [
-      {
-        id: "CVE-2026-22050",
-        title: "ONTAP snapshot-lock bypass (Locked Snapshot vulnerability)",
-        severity: "critical",
-        status: "Vulnerable - Action Required",
-        mitigation: "Upgrade to ONTAP 9.16.1P9 or 9.17.1P2 to patch snapshot volume lock checks."
-      }
-    ],
+    securityBulletins: [],
     supportCases: [
       {
         id: "2009814890",
@@ -28358,7 +28367,7 @@ function renderTAMLedger(selectedSystems) {
       const rk = _dfSystemIssueRanking(selectedSystems), sum = f => rk.reduce((a, r) => a + (r[f] || 0), 0);
       const kevUnits = new Set(); selectedSystems.forEach(s => { try { if (_kevCvesOfSystem(s).hits.length) kevUnits.add(_unitOf(s).key); } catch (e) { /* no KEV data */ } });
       const top = rk.slice(0, 5).map((r, k) => `<div class="ix-row"><span class="ix-idx">${String(k + 1).padStart(2, '0')}</span><span class="ix-name">${esc(r.systemName)}${r.customerName ? `<small>${esc(r.customerName)}</small>` : ''}</span><span class="ix-tier ${r.critRisks || r.critCves ? '' : 'soon'}">${r.critRisks || r.critCves ? 'Critical' : 'High'}</span><span class="ix-why">${esc([r.critRisks ? _dfPlural(r.critRisks, 'critical risk') : '', r.highRisks ? _dfPlural(r.highRisks, 'high risk') : '', r.critCves ? _dfPlural(r.critCves, 'critical advisory', 'critical advisories') : ''].filter(Boolean).join('; '))}</span></div>`).join('');
-      let recur = ''; try { const rm = _rcModel(selectedSystems, state.systems || selectedSystems); if (rm.patterns.length) recur = `<div class="ix-kicker" style="margin-top:14px;">Recurring issues</div>` + rm.patterns.slice(0, 3).map((q, k) => `<div class="ix-row"><span class="ix-idx">${String(k + 1).padStart(2, '0')}</span><span class="ix-name">${esc(q.title)}<small>${esc(q.theme)}</small></span><span class="ix-tier ${q.kind === 'repeat' ? '' : 'soon'}">${q.kind === 'repeat' ? 'Repeat' : 'Estate'}</span><span class="ix-why">${esc(q.cases + ' cases' + (q.gap ? '; no ARIA finding of this kind' : ''))}</span></div>`).join('') + `<div class="ix-note">${rm.patterns.length > 3 ? '+ ' + (rm.patterns.length - 3) + ' more. ' : ''}<a href="#" onclick="switchTab('plan');switchPlanTab(39);return false;">Open Recurring Issues in the Planner</a></div>`; } catch (e) { console.warn('[recurring] ledger block failed', e); }
+      let recur = ''; try { const rm = _rcModel(selectedSystems, state.systems || selectedSystems); if (rm.patterns.length) recur = `<div class="ix-kicker" style="margin-top:14px;">Recurring issues</div>` + rm.patterns.slice(0, 3).map((q, k) => `<div class="ix-row"><span class="ix-idx">${String(k + 1).padStart(2, '0')}</span><span class="ix-name">${esc(q.title)}<small>${esc(q.theme)}</small></span><span class="ix-tier ${q.kind === 'repeat' ? '' : 'soon'}">${q.kind === 'repeat' ? 'Repeat' : 'Estate'}</span><span class="ix-why">${esc(q.cases + ' cases' + (q.gap ? '; no AutoTAM finding of this kind' : ''))}</span></div>`).join('') + `<div class="ix-note">${rm.patterns.length > 3 ? '+ ' + (rm.patterns.length - 3) + ' more. ' : ''}<a href="#" onclick="switchTab('plan');switchPlanTab(39);return false;">Open Recurring Issues in the Planner</a></div>`; } catch (e) { console.warn('[recurring] ledger block failed', e); }
       let parity = ''; try { const f = _fleetDecision(selectedSystems); if (f && f.perLine && f.perLine.length) parity = `Upgrade target, one release per line: ${f.perLine.map(v => v.text).join(', ')}.`; } catch (e) { /* none */ }
       host.innerHTML = `<div class="ix-head"><div><div class="ix-kicker">Technical audit &nbsp;/&nbsp; ${esc(units)}</div><div class="ix-title">What the systems report</div><div class="ix-sub">Risks, advisories, upgrade paths, switches and cabling for the systems you picked on the left. The figures below count each cluster once, however many nodes it has. Everything underneath is the detail behind them.</div></div>
         <div class="ix-acts"><button class="ix-link" onclick="downloadChangePlan()">Change Plan</button><button class="ix-link" onclick="switchTab('plan')">Planner</button></div></div>
@@ -33821,10 +33830,6 @@ function _advApplicability(sys, advId) {
 }
 const _famLabel = f => f === 'storagegrid' ? 'StorageGRID node' : f === 'eseries' ? 'E-Series array' : f === 'pure' ? 'Pure Storage array' : f === 'managed' ? 'cloud data service' : 'controller';
 const _famProduct = f => f === 'storagegrid' ? 'StorageGRID' : f === 'eseries' ? 'SANtricity OS' : f === 'managed' ? 'this cloud data service' : 'ONTAP';
-function _advShortProducts(products) {
-  const t = [...new Set(products.map(p => String(p).replace(/^NetApp\s+/i, '').replace(/ - .*$/, '').trim()))];
-  return t.length > Infinity ? t.slice(0).join(', ') + ` and ${t.length - 3} more` : t.join(', ');
-}
 // The title of a NetApp guidance article as Active IQ gives it can start with the id that was removed from it (": [Impact Critical] ...") or with an impact tag: a sentence must not start with either
 // Text that was read as single-byte characters and shows "â" followed by control characters in place of a dash (a title carrying a non-breaking hyphen): decoded back, and the hyphen variants made plain.
 const _dfFixMoji = t => {
@@ -34413,7 +34418,7 @@ function _riskResolutionCore(sys, r) {
   res.applies = app.applies;
   if (app.applies === false) {
     res.kind = 'na';
-    res.summary = app.products.length ? `Not applicable to this ${_famLabel(fam)}: ${res.advisoryId} lists ${_advShortProducts(app.products)} as affected, not the ${prod} software here. Nothing to change on this system.` : `Not applicable to this ${_famLabel(fam)}: ${res.advisoryId} lists no affected product, and ${prod} is in NetApp's not-affected list. Nothing to change on this system.`;
+    res.summary = app.products.length ? `Not applicable to this ${_famLabel(fam)}: ${res.advisoryId} affects a different NetApp product, not the ${prod} software here. Nothing to change on this system.` : `Not applicable to this ${_famLabel(fam)}: ${res.advisoryId} lists no affected product, and ${prod} is in NetApp's not-affected list. Nothing to change on this system.`;
     return res;
   }
   const fixVersions = [];
@@ -52107,7 +52112,7 @@ function _renderRecurringSection(systems) {
     <div style="font-size:0.8rem;margin-bottom:6px;">${e(q.evidence)}</div>
     <div style="font-size:0.8rem;margin-bottom:6px;"><b>What to check:</b> ${e(q.advice)}</div>
     <div style="font-size:0.78rem;margin-bottom:6px;color:var(--text-secondary);"><b>${e(_RC_CONF[q.conf][1])}</b>${q.caveats.map(c => '<br>&bull; ' + e(c)).join('')}</div>
-    <div style="font-size:0.78rem;color:var(--text-secondary);margin-bottom:4px;"><b>What ARIA reports on these systems:</b> ${q.gap ? 'no finding of this kind. The cases are the only signal, which is why this pattern matters.' : e(q.related.map(r => r[0] + ' (' + r[1] + ')').join('; '))}</div>
+    <div style="font-size:0.78rem;color:var(--text-secondary);margin-bottom:4px;"><b>What AutoTAM reports on these systems:</b> ${q.gap ? 'no finding of this kind. The cases are the only signal, which is why this pattern matters.' : e(q.related.map(r => r[0] + ' (' + r[1] + ')').join('; '))}</div>
     <details style="font-size:0.78rem;"><summary style="cursor:pointer;color:var(--text-secondary);">Systems in scope (${q.systems.length})${q.caseIds.length ? ' and case numbers (' + q.caseIds.length + ')' : ''}</summary><div style="margin-top:4px;">${e(q.systems.join(', '))}${q.caseIds.length ? '<br>Cases: ' + e(q.caseIds.join(', ')) : ''}</div></details></div>`).join('');
   else h += p('No kind of case comes back often enough on one cluster, platform model or release line to call it a pattern.');
   const cov = m.coverage.filter(c => c.cases >= 5);
@@ -52124,7 +52129,7 @@ function compileRecurringIssuesMd(systems, scopeTitle) {
   if (!m.cases) return md + 'No support cases are listed for these systems.\n';
   if (!m.patterns.length) md += 'No kind of case comes back often enough on one cluster, platform model or release line to call it a pattern.\n\n';
   m.patterns.forEach((q, i) => {
-    md += `## ${i + 1}. ${q.title}\n\n**${_RC_CONF[q.conf][0]}.** ${_RC_CONF[q.conf][1]} ${kind[q.kind]}; kind of case: ${q.theme}.\n\n${q.evidence}\n\n**What to check:** ${q.advice}\n\n**Limits of this pattern:**\n\n${q.caveats.map(c => '- ' + c).join('\n')}\n\n**What ARIA reports on these systems:** ${q.gap ? 'no finding of this kind; the cases are the only signal.' : q.related.map(r => r[0] + ' (' + r[1] + ')').join('; ')}\n\n**Systems in scope (${q.systems.length}):** ${q.systems.join(', ')}\n\n`;
+    md += `## ${i + 1}. ${q.title}\n\n**${_RC_CONF[q.conf][0]}.** ${_RC_CONF[q.conf][1]} ${kind[q.kind]}; kind of case: ${q.theme}.\n\n${q.evidence}\n\n**What to check:** ${q.advice}\n\n**Limits of this pattern:**\n\n${q.caveats.map(c => '- ' + c).join('\n')}\n\n**What AutoTAM reports on these systems:** ${q.gap ? 'no finding of this kind; the cases are the only signal.' : q.related.map(r => r[0] + ' (' + r[1] + ')').join('; ')}\n\n**Systems in scope (${q.systems.length}):** ${q.systems.join(', ')}\n\n`;
     if (q.caseIds.length) md += `**Cases (${q.caseIds.length}):** ${q.caseIds.join(', ')}\n\n`;
   });
   const cov = m.coverage.filter(c => c.cases >= 5);
@@ -66280,7 +66285,7 @@ async function _trackerAutoSync() {
       if (asof !== undefined && (i.status === 'open' || i.status === 'in_progress')) {   // the system is in the archive: Active IQ no longer reports it, so nothing can be judged; a person decides
         const nt = String(i.notes || '').trim();
         if (!nt.includes('[auto] This system is no longer reported by Active IQ')) {
-          try { const r = await fetch('/api/tracker/update', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: i.id, notes: (nt ? nt + '\n' : '') + `[auto] This system is no longer reported by Active IQ (last seen ${asof || 'unknown'}), so ARIA cannot tell whether this item is done. Close it yourself when it is.` }) }); if ((await r.json()).ok) n++; } catch (e) { /* retried at the next look */ }
+          try { const r = await fetch('/api/tracker/update', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: i.id, notes: (nt ? nt + '\n' : '') + `[auto] This system is no longer reported by Active IQ (last seen ${asof || 'unknown'}), so AutoTAM cannot tell whether this item is done. Close it yourself when it is.` }) }); if ((await r.json()).ok) n++; } catch (e) { /* retried at the next look */ }
         }
         continue;
       }

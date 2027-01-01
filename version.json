@@ -1,8 +1,8 @@
 {
-  "version": "5.6.1042",
+  "version": "5.6.1043",
   "major": 5,
   "minor": 6,
-  "patch": 1042,
-  "date": "2026-12-31",
-  "notes": "Parallelized AIQ harvest fetch phases for faster large-account syncs"
+  "patch": 1043,
+  "date": "2027-01-01",
+  "notes": "Docs quarantine, branding leak fixes, cross-product wording fix"
 }

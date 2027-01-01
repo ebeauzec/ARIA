@@ -229,6 +229,8 @@ Also includes: `brace_report.txt` (JS syntax audit), `fix_guidelines.ps1` (one-o
 
 > **Status note:** Sections 5-12 below are a v4.0.7 snapshot kept for history and are superseded by the dated addenda from "Deliverables (v5.6.83 - v5.6.104)" onward and `CHANGELOG.md`. Do not treat their "not started" / "known issues" lists as current.
 
+> **⚠ HISTORICAL SNAPSHOT ONLY — sections 5 through 12 below describe the app as of v4.0.7 (2026-08-04) and are badly out of date** (the product is now well past v5.6; see `version.json`). Do not treat anything in sections 5-12 as current state, and do not use them to answer "is X built?" or "what's missing?" questions. For current state, read **README.md** (feature tour) and **CHANGELOG.md** / `APP_CHANGELOG` in `app.js` (release history) instead. These sections are kept only as a historical record of what the app looked like at that point; they are not maintained.
+
 ## 5. What Is Complete (✅)
 
 ### Core Functionality

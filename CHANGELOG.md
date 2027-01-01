@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.1043 (2027-01-01)
+
+### Fixed
+- Quarantined stale historical sections in CONTEXT.md and added README's missing Service History row
+- Fixed remaining internal codename leaks into customer-facing text
+- Fixed a cross-product wording bug where a StorageGRID/E-Series advisory explanation and a security bulletin named ONTAP specifically
+
 ## 5.6.1042 (2026-12-31)
 
 ### Added
