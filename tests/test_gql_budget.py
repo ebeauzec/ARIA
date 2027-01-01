@@ -1,7 +1,10 @@
 """The Active IQ call budget: NetApp publishes 300 requests per five minutes per IP; the shared limiter waits only when the next call would pass it."""
 import sys
+import threading
+import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import server  # noqa: E402
@@ -49,6 +52,44 @@ class Budget(unittest.TestCase):
 
     def test_default_limit_is_below_the_published_300(self):
         self.assertLess(server._AiqBudget().limit, 300)
+
+
+class Concurrency(unittest.TestCase):
+    """The request-rate budget above caps calls per 5 minutes but never capped how many could be
+    in flight at once -- confirmed live this let several concurrently-running harvest thread pools
+    overwhelm Active IQ's backend badly enough that a 50-watchlist account's watchlist-serial
+    resolution (run last, still sequential) silently came back empty for most watchlists that
+    genuinely have members. _AIQ_CONCURRENCY caps true simultaneous in-flight calls regardless of
+    how many separate ThreadPoolExecutors exist."""
+
+    def test_gql_once_never_exceeds_the_concurrency_cap(self):
+        cap = 3
+        sem = threading.Semaphore(cap)
+        in_flight, peak, lock = 0, 0, threading.Lock()
+
+        def fake_http(method, url, headers, body):
+            nonlocal in_flight, peak
+            with lock:
+                in_flight += 1
+                peak = max(peak, in_flight)
+            time.sleep(0.05)
+            with lock:
+                in_flight -= 1
+            return 200, b'{"data": {}}'
+
+        with patch.object(server, "_AIQ_CONCURRENCY", sem), \
+             patch.object(server, "_AIQ_BUDGET", server._AiqBudget()), \
+             patch.object(server, "_http", fake_http):
+            threads = [threading.Thread(target=server._gql_once, args=("tok", "{ q }")) for _ in range(10)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+        self.assertLessEqual(peak, cap)
+
+    def test_default_concurrency_cap_is_a_small_positive_number(self):
+        self.assertGreaterEqual(server._AIQ_CONCURRENCY._value, 1)
+        self.assertLessEqual(server._AIQ_CONCURRENCY._value, 20)
 
 
 if __name__ == "__main__":

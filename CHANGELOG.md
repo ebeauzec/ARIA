@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.1044 (2027-01-01)
+
+### Fixed
+- Fixed a harvest concurrency bug that could silently drop watchlist membership on large, watchlist-heavy accounts
+
 ## 5.6.1043 (2027-01-01)
 
 ### Fixed

@@ -1,8 +1,8 @@
 {
-  "version": "5.6.1043",
+  "version": "5.6.1044",
   "major": 5,
   "minor": 6,
-  "patch": 1043,
+  "patch": 1044,
   "date": "2027-01-01",
-  "notes": "Docs quarantine, branding leak fixes, cross-product wording fix"
+  "notes": "Fixed watchlist data loss under concurrent harvest load"
 }

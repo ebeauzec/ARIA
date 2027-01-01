@@ -3929,9 +3929,36 @@ try:
 except ValueError:
     _AIQ_BUDGET = _AiqBudget()
 
+# The request-rate budget above caps total calls per 5 minutes but never capped how many
+# could be IN FLIGHT AT ONCE. Before the harvest was parallelized (5.6.1042), calls were
+# made one at a time anyway, so this never mattered. Once several ThreadPoolExecutor
+# sections run concurrently (watchlist systems, clusters/risks/cases, the ten TAM-scoped
+# queries, aggregates, health-score, cust-recs), a restricted, watchlist-heavy account
+# could have 20-30+ requests truly simultaneous -- confirmed live: Active IQ silently
+# returned 0 systems for the large majority of a 50-watchlist account's watchlist-serial
+# resolution (step 14c, unchanged, still sequential, 4 retries) even though every one of
+# those watchlists has real members when queried in isolation via /api/resolve-watchlist
+# moments later. That step runs last and has the weakest retry budget, so it took the
+# brunt of whatever the earlier burst of concurrency did to Active IQ's backend (likely a
+# concurrent-connection limit distinct from the published per-5-minute request count).
+# This semaphore caps true simultaneous in-flight calls across every pool, independent of
+# how many separate ThreadPoolExecutors exist; ARIA_GQL_CONCURRENCY overrides the default.
+try:
+    _AIQ_CONCURRENCY = threading.Semaphore(max(1, int(os.environ.get("ARIA_GQL_CONCURRENCY", "6"))))
+except ValueError:
+    _AIQ_CONCURRENCY = threading.Semaphore(6)
+
 
 def _gql_once(token, query, variables=None):
     _AIQ_BUDGET.wait()
+    _AIQ_CONCURRENCY.acquire()
+    try:
+        return _gql_once_throttled(token, query, variables)
+    finally:
+        _AIQ_CONCURRENCY.release()
+
+
+def _gql_once_throttled(token, query, variables=None):
     body = {"query": query}
     if variables:
         body["variables"] = variables
@@ -7462,7 +7489,12 @@ def _do_full_harvest(watchlist_ids=None, account=None):
                         # Active IQ answers `systems: null` (with an error) when it times out or throttles; that used to end in
                         # "'NoneType' object has no attribute 'get'" for every watchlist after the first failure. _gql_page retries
                         # transient answers, and a page that still has no systems block is reported with Active IQ's own message.
-                        _, wl_sys_resp, _wl_failed = _gql_page(token, _Q("watchlist_system_serials_page", watchlist_id=wl_id, after=_A("after", wl_cursor)))
+                        # This step runs last and sequentially (by design -- see _AIQ_CONCURRENCY above), after every other harvest
+                        # phase has already run, so it is the one most exposed to any lingering backend pressure from earlier
+                        # concurrent phases. Extra tries and a longer backoff here cost little (once per account) and are worth
+                        # it: confirmed live that Active IQ silently returned 0 systems for most of a 50-watchlist account here
+                        # with the default tries=4/pause=3.0, even though every one of those watchlists has real members.
+                        _, wl_sys_resp, _wl_failed = _gql_page(token, _Q("watchlist_system_serials_page", watchlist_id=wl_id, after=_A("after", wl_cursor)), tries=7, pause=4.0)
                         wl_sys_data = ((wl_sys_resp.get("data") or {}).get("systems") or {}) if isinstance(wl_sys_resp, dict) else {}
                         if not wl_sys_data and isinstance(wl_sys_resp, dict) and wl_sys_resp.get("errors"):
                             raise RuntimeError("Active IQ returned no systems block: " + str((wl_sys_resp["errors"][0] or {}).get("message", ""))[:160])

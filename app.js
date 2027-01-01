@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.1043";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.1044";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.1044",
+    date: "2027-01-01",
+    title: "Harvest concurrency fix",
+    sections: [
+      {
+        icon: "🔧",
+        label: "Fixed",
+        color: "#22c55e",
+        items: [
+          "Fixed a harvest concurrency bug that could silently drop watchlist membership on large, watchlist-heavy accounts",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.1043",
     date: "2027-01-01",
