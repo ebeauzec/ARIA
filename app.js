@@ -58,9 +58,24 @@ function _ensurePptx() {
   });
   return _pptxLoading;
 }
-const APP_VERSION = "5.6.1045";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
+const APP_VERSION = "5.6.1046";   // MUST match version.json and APP_CHANGELOG[0].version (drives the nav footer and the What's New modal)
 
 const APP_CHANGELOG = [
+  {
+    version: "5.6.1046",
+    date: "2027-01-02",
+    title: "Library sweep follow-up",
+    sections: [
+      {
+        icon: "✨",
+        label: "Added",
+        color: "#3b82f6",
+        items: [
+          "Library review queue cleared: new procedure coverage, firmware-baseline and review-note updates from the weekly sweep",
+        ],
+      },
+    ],
+  },
   {
     version: "5.6.1045",
     date: "2027-01-02",

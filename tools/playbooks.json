@@ -11302,6 +11302,38 @@
    "gapKey": "storagegrid | Best Practices | Autosupports have been received from the system that are not current",
    "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
    "approvedAt": "2026-12-21"
+  },
+  {
+   "id": "ontap.ca-shares-high-connection-count",
+   "status": "approved",
+   "family": "ontap",
+   "match": "[Uu]nusually [Hh]igh [Aa]mount of [Cc]ontinuously.[Aa]vailable SMB.CIFS Share Connections",
+   "cause": "{cluster} has CIFS shares with the continuously-available (CA) property set, and Active IQ sees an unusually high number of established connections to them (the finding's example shows the SMB Witness port, TCP 40001, at more than 100 hits). ONTAP cannot tell from the connection alone whether a CA share is being used the way NetApp supports.",
+   "impact": "NetApp's article says CA shares are supported only for Hyper-V over SMB, SQL Server over SMB, and (9.6+) FSLogix profile containers on Azure NetApp Files. Used outside those cases -- for example on a general file share or home directory -- the property brings no benefit and can cause performance problems, particularly with workloads that create large amounts of metadata, because of the extra locking overhead CA shares carry. The article adds that CA shares are not supported for workgroup CIFS servers and that ONTAP virus scanning (Vscan) does not run on them.",
+   "steps": [
+    "1. List the shares that have the property set: vserver cifs share show -vserver {svm} -fields share-properties",
+    "2. For each one, confirm whether it is actually used for Hyper-V over SMB, SQL Server over SMB, or FSLogix profile containers on Azure NetApp Files -- the only cases NetApp supports for continuous availability. The high connection count on its own does not say which.",
+    "3. Where a share is confirmed to serve one of those supported workloads, the property and its connection count are expected: no change is needed, and removing it would break that workload's non-disruptive operations.",
+    "4. For a share that is not serving one of those workloads (a general file share, a home directory share, or similar): vserver cifs share properties remove -vserver {svm} -share-name <share> -share-properties continuously-available",
+    "5. Confirm: vserver cifs share show -vserver {svm} -share-name <share> -fields share-properties"
+   ],
+   "options": [
+    "Option A: Leave the property set on shares confirmed to serve Hyper-V, SQL Server over SMB, or FSLogix profile containers (recommended where that is the case).",
+    "Option B: Remove the property from shares that are not serving one of those supported use cases."
+   ],
+   "thirdParty": "Affects the Hyper-V or SQL Server hosts (or FSLogix clients) connected to the share over SMB 3.0 with the Witness protocol (TCP 40001); removing the property from a share they actually use breaks their non-disruptive failover.",
+   "sources": [
+    "https://kb.netapp.com/Advice_and_Troubleshooting/Data_Storage_Software/Single_Mailbox_Recovery_(SMBR)/What_are_SMB_Continuously_Available_(CA)_Shares",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-share-properties-remove.html",
+    "https://docs.netapp.com/us-en/ontap-cli/vserver-cifs-share-show.html"
+   ],
+   "ticket": {
+    "risk": "Low to Medium (clients that opened files with persistent handles reconnect)",
+    "window": "Any, after confirming the share's workload",
+    "rollback": "vserver cifs share properties add -vserver {svm} -share-name <share> -share-properties continuously-available"
+   },
+   "approvedBy": "automatic (valid, and every command and menu path checked against NetApp documentation)",
+   "approvedAt": "2027-01-02"
   }
  ]
 }

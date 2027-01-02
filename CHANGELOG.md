@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.1046 (2027-01-02)
+
+### Added
+- Library review queue cleared: new procedure coverage, firmware-baseline and review-note updates from the weekly sweep
+
 ## 5.6.1045 (2027-01-02)
 
 ### Added
