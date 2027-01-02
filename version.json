@@ -1,8 +1,8 @@
 {
-  "version": "5.6.1044",
+  "version": "5.6.1045",
   "major": 5,
   "minor": 6,
-  "patch": 1044,
-  "date": "2027-01-01",
-  "notes": "Fixed watchlist data loss under concurrent harvest load"
+  "patch": 1045,
+  "date": "2027-01-02",
+  "notes": "Content checks"
 }
